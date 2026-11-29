@@ -1,0 +1,599 @@
+<!doctype html>
+<!-- Vị trí file: wp-content/gb-tools/generators/cong-cu-tao-nhom-ngau-nhien.html -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Công cụ tạo nhóm ngẫu nhiên online - Random Group Generator</title>
+<meta name="description" content="Chia danh sách tên thành các nhóm ngẫu nhiên công bằng bằng thuật toán Fisher-Yates, hỗ trợ chia theo số người hoặc số nhóm, trộn 2 danh sách, vòng quay hé lộ, xuất CSV/JSON.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --font-sans: Roboto, ui-sans-serif, system-ui, sans-serif;
+    --color-primary: #fdca1e; --color-primary-hover: #e8b008; --color-primary-soft: #fffbeb;
+    --color-primary-ink: #9c6406; --color-ink: #0f172a; --color-neutral: #e2e8f0;
+  }
+</style>
+</head>
+<body class="bg-white font-sans text-ink antialiased">
+<main class="mx-auto max-w-4xl p-4 sm:p-6 space-y-6">
+
+  <!-- 1. VÍ DỤ NHANH -->
+  <div class="rounded-2xl border border-dashed border-amber-300 bg-primary-soft/60 p-4 sm:p-5 space-y-3">
+    <div class="text-xs font-bold text-primary-ink">Ví dụ nhanh:</div>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <button type="button" onclick="applyQuickExample('pair')" class="rounded-xl border border-amber-300 bg-white hover:bg-primary-soft px-4 py-2 text-xs font-bold text-primary-ink transition-colors cursor-pointer shadow-2xs">
+        Cặp (mỗi nhóm 2 người)
+      </button>
+      <button type="button" onclick="applyQuickExample('4teams')" class="rounded-xl border border-amber-300 bg-white hover:bg-primary-soft px-4 py-2 text-xs font-bold text-primary-ink transition-colors cursor-pointer shadow-2xs">
+        4 Đội
+      </button>
+      <button type="button" onclick="applyQuickExample('group4')" class="rounded-xl border border-amber-300 bg-white hover:bg-primary-soft px-4 py-2 text-xs font-bold text-primary-ink transition-colors cursor-pointer shadow-2xs">
+        Nhóm 4 người
+      </button>
+      <button type="button" onclick="applyQuickExample('3study')" class="rounded-xl border border-amber-300 bg-white hover:bg-primary-soft px-4 py-2 text-xs font-bold text-primary-ink transition-colors cursor-pointer shadow-2xs">
+        3 Nhóm học tập
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. NHẬP TÊN -->
+  <div class="bg-white border border-neutral rounded-2xl p-6 shadow-xs space-y-5">
+    <div class="space-y-2">
+      <label for="namesInput" class="flex items-center gap-2 text-sm font-bold text-ink">
+        <span class="text-primary-ink">&#128101;</span>
+        <span>Nhập tên (mỗi tên một dòng)</span>
+      </label>
+      <textarea id="namesInput" rows="8" oninput="handleNamesChange()" class="w-full rounded-xl border border-neutral p-3.5 text-sm leading-relaxed text-ink outline-none focus:border-primary bg-white resize-y">An
+Bình
+Cường
+Dũng
+Em
+Phương
+Giang
+Hùng</textarea>
+      <div class="flex items-center justify-between flex-wrap gap-2 pt-0.5">
+        <span id="nameCounterBadge" class="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
+          Đã nhập 8 tên
+        </span>
+        <button type="button" onclick="clearSavedNames()" class="text-xs text-slate-400 hover:text-slate-600 cursor-pointer">
+          Xóa danh sách lưu
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. CHẾ ĐỘ CHIA NHÓM -->
+    <div class="border-t border-neutral pt-5 space-y-4">
+      <div class="flex items-center gap-2 text-sm font-bold text-ink">
+        <span class="text-primary-ink">&#9881;</span>
+        <span>Chế độ chia nhóm</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <button type="button" id="modeSizeBtn" onclick="setSplitMode('size')" class="rounded-2xl border-2 border-primary bg-primary-soft/50 p-4 text-center transition-all cursor-pointer space-y-1.5">
+          <div class="w-10 h-10 mx-auto rounded-xl bg-primary text-ink font-bold flex items-center justify-center text-base">&#128101;</div>
+          <div class="font-bold text-sm text-ink">Theo số người mỗi nhóm</div>
+          <div class="text-xs text-slate-500">Chỉ định số thành viên mỗi nhóm</div>
+        </button>
+
+        <button type="button" id="modeCountBtn" onclick="setSplitMode('count')" class="rounded-2xl border border-neutral bg-white hover:border-primary p-4 text-center transition-all cursor-pointer space-y-1.5">
+          <div class="w-10 h-10 mx-auto rounded-xl bg-slate-100 text-slate-700 font-bold flex items-center justify-center text-base">&#8862;</div>
+          <div class="font-bold text-sm text-ink">Theo số lượng nhóm</div>
+          <div class="text-xs text-slate-500">Chỉ định tổng số nhóm cần tạo</div>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+        <div class="space-y-1.5">
+          <label for="groupSizeInput" class="block text-xs font-bold text-ink">Số thành viên mỗi nhóm</label>
+          <input type="number" id="groupSizeInput" value="2" min="1" step="1" class="w-full rounded-xl border border-neutral px-3.5 py-2.5 text-center text-sm font-mono font-bold text-ink outline-none focus:border-primary bg-white">
+          <div class="text-xs text-slate-500">Bao nhiêu người trong mỗi nhóm?</div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="groupCountInput" class="block text-xs font-bold text-ink">Số lượng nhóm</label>
+          <input type="number" id="groupCountInput" value="2" min="1" step="1" class="w-full rounded-xl border border-neutral px-3.5 py-2.5 text-center text-sm font-mono font-bold text-ink outline-none focus:border-primary bg-white">
+          <div class="text-xs text-slate-500">Tổng cộng tạo bao nhiêu nhóm?</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. TÙY CHỌN KHÁC -->
+    <div class="border-t border-neutral pt-5 space-y-3.5">
+      <div class="text-xs font-bold text-ink">Tùy chọn khác</div>
+
+      <!-- Trộn đều hai danh sách -->
+      <div class="space-y-2.5">
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" id="mixTwoListsChk" onchange="toggleTwoLists()" class="mt-0.5 w-4 h-4 accent-[#fdca1e] rounded cursor-pointer">
+          <span class="space-y-0.5">
+            <span class="block text-xs sm:text-sm font-bold text-ink">Trộn đều hai danh sách (ví dụ: nam và nữ)</span>
+            <span class="block text-xs text-slate-500">Nhập danh sách thứ nhất vào ô trên và danh sách thứ hai vào ô bên dưới. Mỗi nhóm sẽ nhận một phần tỷ lệ từ cả hai danh sách.</span>
+          </span>
+        </label>
+
+        <div id="secondListBox" class="hidden pl-6">
+          <label for="secondNamesInput" class="block text-xs font-bold text-ink mb-1">Danh sách thứ hai (mỗi tên một dòng)</label>
+          <textarea id="secondNamesInput" rows="4" placeholder="Nhập danh sách thứ hai (VD: danh sách nữ hoặc thành viên giỏi)..." class="w-full rounded-xl border border-neutral p-3 text-xs sm:text-sm text-ink outline-none focus:border-primary bg-white resize-y"></textarea>
+        </div>
+      </div>
+
+      <!-- Hiển thị nhóm bằng vòng quay -->
+      <label class="flex items-start gap-2.5 cursor-pointer pt-1">
+        <input type="checkbox" id="wheelRevealChk" class="mt-0.5 w-4 h-4 accent-[#fdca1e] rounded cursor-pointer">
+        <span class="space-y-0.5">
+          <span class="block text-xs sm:text-sm font-bold text-ink">Hiển thị nhóm bằng vòng quay</span>
+          <span class="block text-xs text-slate-500">Mỗi lần vòng quay, một tên sẽ được xếp vào nhóm. Rất hay khi chiếu lên máy chiếu trong lớp.</span>
+        </span>
+      </label>
+    </div>
+
+    <!-- Nút chính: Tạo nhóm ngẫu nhiên -->
+    <button type="button" onclick="generateGroups(false)" class="w-full min-h-12 rounded-xl bg-primary hover:bg-primary-hover px-6 font-bold text-sm text-ink shadow-xs cursor-pointer transition-colors flex items-center justify-center gap-2">
+      <span>&#8635;</span>
+      <span>Tạo nhóm ngẫu nhiên</span>
+    </button>
+  </div>
+
+  <!-- 5. KHU VỰC KẾT QUẢ -->
+  <div id="resultsContainer" class="hidden space-y-6">
+
+    <!-- Box Thống kê & Hành động -->
+    <div class="rounded-2xl border-2 border-emerald-400 bg-white p-6 shadow-xs space-y-5">
+      <div class="flex items-center gap-2 text-base sm:text-lg font-bold text-ink">
+        <span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs flex items-center justify-center font-bold">&#10003;</span>
+        <span>Đã tạo nhóm thành công</span>
+      </div>
+
+      <!-- 4 Ô thống kê -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 text-center">
+        <div class="rounded-2xl border border-neutral bg-white p-4 shadow-2xs space-y-1">
+          <div id="statTotalMembers" class="text-2xl sm:text-3xl font-mono font-bold text-primary-ink">8</div>
+          <div class="text-[11px] font-bold uppercase text-slate-500 leading-tight">TỔNG SỐ<br>THÀNH VIÊN</div>
+        </div>
+
+        <div class="rounded-2xl border border-neutral bg-white p-4 shadow-2xs space-y-1">
+          <div id="statTotalGroups" class="text-2xl sm:text-3xl font-mono font-bold text-primary-ink">4</div>
+          <div class="text-[11px] font-bold uppercase text-slate-500 leading-tight">SỐ NHÓM ĐÃ<br>TẠO</div>
+        </div>
+
+        <div class="rounded-2xl border border-neutral bg-white p-4 shadow-2xs space-y-1">
+          <div id="statGroupSize" class="text-2xl sm:text-3xl font-mono font-bold text-primary-ink">2</div>
+          <div class="text-[11px] font-bold uppercase text-slate-500 leading-tight">QUY MÔ NHÓM</div>
+        </div>
+
+        <div class="rounded-2xl border border-neutral bg-white p-4 shadow-2xs space-y-1">
+          <div id="statBalanceDiff" class="text-2xl sm:text-3xl font-mono font-bold text-primary-ink">Có</div>
+          <div class="text-[11px] font-bold uppercase text-slate-500 leading-tight">CHÊNH LỆCH SỐ THÀNH VIÊN GIỮA CÁC NHÓM &le;1</div>
+        </div>
+      </div>
+
+      <!-- Thanh nút thao tác: Xáo trộn lại / Sao chép tất cả các nhóm / Tải CSV / Tải JSON -->
+      <div class="flex flex-wrap items-center gap-2.5 pt-1">
+        <button type="button" onclick="generateGroups(true)" class="rounded-xl bg-primary hover:bg-primary-hover px-4 py-2.5 text-xs font-bold text-ink shadow-2xs cursor-pointer transition-colors flex items-center gap-1.5">
+          <span>&#8635;</span>
+          <span>Xáo trộn lại</span>
+        </button>
+
+        <button type="button" onclick="copyAllGroups(this)" class="rounded-xl border border-amber-300 bg-primary-soft hover:bg-amber-100 px-4 py-2.5 text-xs font-bold text-primary-ink cursor-pointer transition-colors flex items-center gap-1.5">
+          <span>&#128203;</span>
+          <span>Sao chép tất cả các nhóm</span>
+        </button>
+
+        <button type="button" onclick="exportCsv()" class="rounded-xl border border-neutral bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 cursor-pointer transition-colors flex items-center gap-1.5">
+          <span>&#8681;</span>
+          <span>Tải CSV</span>
+        </button>
+
+        <button type="button" onclick="exportJson()" class="rounded-xl border border-neutral bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 cursor-pointer transition-colors flex items-center gap-1.5">
+          <span>&#8681;</span>
+          <span>Tải JSON</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Khung Vòng quay hé lộ (khi bật tùy chọn Hiển thị nhóm bằng vòng quay) -->
+    <div id="wheelPanel" class="hidden rounded-2xl border-2 border-primary bg-primary-soft/50 p-6 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="font-bold text-sm sm:text-base text-ink flex items-center gap-2">
+          <span>&#127919;</span>
+          <span>Vòng quay hé lộ từng thành viên vào nhóm</span>
+        </div>
+        <div id="wheelProgressText" class="text-xs font-mono font-bold text-primary-ink">Đã xếp 0 / 0 thành viên</div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl bg-white border border-amber-200 p-5">
+        <div class="space-y-1 text-center sm:text-left">
+          <div class="text-xs uppercase font-bold text-slate-400">TÊN ĐƯỢC CHỌN GẦN NHẤT</div>
+          <div id="wheelCurrentName" class="text-2xl sm:text-3xl font-bold text-ink">Sẵn sàng quay...</div>
+          <div id="wheelCurrentTarget" class="text-xs font-semibold text-primary-ink">Nhấn "Quay tiếp theo" để đưa tên vào nhóm</div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button type="button" id="spinNextBtn" onclick="spinNextMember()" class="rounded-xl bg-primary hover:bg-primary-hover px-5 py-2.5 text-xs font-bold text-ink shadow-2xs cursor-pointer">
+            Quay tiếp theo
+          </button>
+          <button type="button" onclick="revealAllWheel()" class="rounded-xl border border-neutral bg-slate-100 hover:bg-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 cursor-pointer">
+            Hiện tất cả
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lưới thẻ nhóm mã màu A, B, C, D... -->
+    <div id="groupsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <!-- Render JS -->
+    </div>
+
+  </div>
+
+</main>
+
+<script>
+  const STORAGE_KEY = 'gb_random_group_names_v1';
+  let currentSplitMode = 'size'; // 'size' | 'count'
+  let generatedGroups = [];
+  let wheelQueue = [];
+  let wheelIndex = 0;
+
+  const GROUP_PALETTES = [
+    { headerBg: 'bg-sky-600',     badgeBg: 'bg-sky-700',     border: 'border-sky-600',     numBg: 'bg-sky-50 text-sky-700' },
+    { headerBg: 'bg-pink-600',    badgeBg: 'bg-pink-700',    border: 'border-pink-600',    numBg: 'bg-pink-50 text-pink-700' },
+    { headerBg: 'bg-emerald-600', badgeBg: 'bg-emerald-700', border: 'border-emerald-600', numBg: 'bg-emerald-50 text-emerald-700' },
+    { headerBg: 'bg-amber-600',   badgeBg: 'bg-amber-700',   border: 'border-amber-600',   numBg: 'bg-amber-50 text-amber-700' },
+    { headerBg: 'bg-yellow-500',  badgeBg: 'bg-yellow-600',  border: 'border-yellow-500',  numBg: 'bg-yellow-50 text-yellow-800' },
+    { headerBg: 'bg-teal-600',    badgeBg: 'bg-teal-700',    border: 'border-teal-600',    numBg: 'bg-teal-50 text-teal-700' }
+  ];
+
+  // Khôi phục danh sách lưu trong trình duyệt nếu có
+  (function initStorage() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved && saved.trim().length > 0) {
+        document.getElementById('namesInput').value = saved;
+      }
+    } catch (e) {}
+    updateNameCounter();
+  })();
+
+  function parseNames(rawText) {
+    return rawText
+      .split(/\r?\n/)
+      .map(line => line.trim())
+      .filter(line => line.length > 0);
+  }
+
+  function updateNameCounter() {
+    const list1 = parseNames(document.getElementById('namesInput').value);
+    const mixTwo = document.getElementById('mixTwoListsChk').checked;
+    const list2 = mixTwo ? parseNames(document.getElementById('secondNamesInput').value) : [];
+    const total = list1.length + list2.length;
+
+    const badge = document.getElementById('nameCounterBadge');
+    badge.textContent = mixTwo
+      ? `Đã nhập ${total} tên (${list1.length} DS1 + ${list2.length} DS2)`
+      : `Đã nhập ${list1.length} tên`;
+  }
+
+  function handleNamesChange() {
+    updateNameCounter();
+    try {
+      localStorage.setItem(STORAGE_KEY, document.getElementById('namesInput').value);
+    } catch (e) {}
+  }
+
+  function clearSavedNames() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    document.getElementById('namesInput').value = '';
+    updateNameCounter();
+  }
+
+  function setSplitMode(mode) {
+    currentSplitMode = mode;
+    const btnSize = document.getElementById('modeSizeBtn');
+    const btnCount = document.getElementById('modeCountBtn');
+
+    if (mode === 'size') {
+      btnSize.className = 'rounded-2xl border-2 border-primary bg-primary-soft/50 p-4 text-center transition-all cursor-pointer space-y-1.5';
+      btnCount.className = 'rounded-2xl border border-neutral bg-white hover:border-primary p-4 text-center transition-all cursor-pointer space-y-1.5';
+    } else {
+      btnCount.className = 'rounded-2xl border-2 border-primary bg-primary-soft/50 p-4 text-center transition-all cursor-pointer space-y-1.5';
+      btnSize.className = 'rounded-2xl border border-neutral bg-white hover:border-primary p-4 text-center transition-all cursor-pointer space-y-1.5';
+    }
+  }
+
+  function toggleTwoLists() {
+    const checked = document.getElementById('mixTwoListsChk').checked;
+    document.getElementById('secondListBox').classList.toggle('hidden', !checked);
+    updateNameCounter();
+  }
+
+  function applyQuickExample(type) {
+    const textarea = document.getElementById('namesInput');
+    if (parseNames(textarea.value).length === 0) {
+      textarea.value = 'An\nBình\nCường\nDũng\nEm\nPhương\nGiang\nHùng';
+      handleNamesChange();
+    }
+
+    if (type === 'pair') {
+      setSplitMode('size');
+      document.getElementById('groupSizeInput').value = 2;
+    } else if (type === '4teams') {
+      setSplitMode('count');
+      document.getElementById('groupCountInput').value = 4;
+    } else if (type === 'group4') {
+      setSplitMode('size');
+      document.getElementById('groupSizeInput').value = 4;
+    } else if (type === '3study') {
+      setSplitMode('count');
+      document.getElementById('groupCountInput').value = 3;
+    }
+    generateGroups(false);
+  }
+
+  // Thuật toán xáo trộn Fisher-Yates không thiên lệch
+  function fisherYatesShuffle(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  // Phân phối một danh sách đã xáo trộn vào N nhóm sao cho chênh lệch tối đa 1 người
+  function distributeBalanced(shuffledList, numGroups, targetGroups) {
+    const total = shuffledList.length;
+    const base = Math.floor(total / numGroups);
+    const rem = total % numGroups;
+    let cursor = 0;
+
+    for (let g = 0; g < numGroups; g++) {
+      const take = base + (g < rem ? 1 : 0);
+      for (let k = 0; k < take; k++) {
+        if (cursor < total) {
+          targetGroups[g].members.push(shuffledList[cursor++]);
+        }
+      }
+    }
+  }
+
+  function getGroupLetter(index) {
+    let label = '';
+    let n = index;
+    do {
+      label = String.fromCharCode(65 + (n % 26)) + label;
+      n = Math.floor(n / 26) - 1;
+    } while (n >= 0);
+    return label;
+  }
+
+  function generateGroups(isReshuffle) {
+    const list1 = parseNames(document.getElementById('namesInput').value);
+    const mixTwo = document.getElementById('mixTwoListsChk').checked;
+    const list2 = mixTwo ? parseNames(document.getElementById('secondNamesInput').value) : [];
+
+    const totalCount = list1.length + list2.length;
+    if (totalCount === 0) {
+      alert('Vui lòng nhập ít nhất một tên vào danh sách.');
+      return;
+    }
+
+    let numGroups = 1;
+    if (currentSplitMode === 'size') {
+      const sizeVal = Math.max(1, parseInt(document.getElementById('groupSizeInput').value, 10) || 1);
+      numGroups = Math.max(1, Math.ceil(totalCount / sizeVal));
+    } else {
+      const countVal = Math.max(1, parseInt(document.getElementById('groupCountInput').value, 10) || 1);
+      numGroups = Math.min(totalCount, countVal);
+    }
+
+    // Khởi tạo khung nhóm A, B, C...
+    const groups = [];
+    for (let i = 0; i < numGroups; i++) {
+      const letter = getGroupLetter(i);
+      groups.push({
+        id: i + 1,
+        code: letter,
+        title: `Nhóm ${letter}`,
+        members: []
+      });
+    }
+
+    // Xáo trộn Fisher-Yates & phân bổ
+    if (mixTwo && list2.length > 0) {
+      distributeBalanced(fisherYatesShuffle(list1), numGroups, groups);
+      distributeBalanced(fisherYatesShuffle(list2), numGroups, groups);
+    } else {
+      const combined = mixTwo ? list1.concat(list2) : list1;
+      distributeBalanced(fisherYatesShuffle(combined), numGroups, groups);
+    }
+
+    generatedGroups = groups;
+
+    // Cập nhật thống kê
+    const sizes = groups.map(g => g.members.length);
+    const minSize = Math.min(...sizes);
+    const maxSize = Math.max(...sizes);
+    const diff = maxSize - minSize;
+
+    document.getElementById('statTotalMembers').textContent = totalCount;
+    document.getElementById('statTotalGroups').textContent = numGroups;
+    document.getElementById('statGroupSize').textContent = (minSize === maxSize) ? `${minSize}` : `${minSize}–${maxSize}`;
+    document.getElementById('statBalanceDiff').textContent = diff <= 1 ? 'Có' : 'Không';
+
+    document.getElementById('resultsContainer').classList.remove('hidden');
+
+    // Kiểm tra chế độ Vòng quay hé lộ
+    const useWheel = document.getElementById('wheelRevealChk').checked;
+    if (useWheel) {
+      setupWheelReveal(groups);
+    } else {
+      document.getElementById('wheelPanel').classList.add('hidden');
+      renderGroupCards(groups, null);
+    }
+  }
+
+  function setupWheelReveal(groups) {
+    wheelQueue = [];
+    groups.forEach((grp, gIdx) => {
+      grp.members.forEach((memberName, mIdx) => {
+        wheelQueue.push({ name: memberName, groupIndex: gIdx, memberIndex: mIdx, groupTitle: grp.title });
+      });
+    });
+    wheelIndex = 0;
+
+    document.getElementById('wheelPanel').classList.remove('hidden');
+    document.getElementById('wheelCurrentName').textContent = 'Sẵn sàng quay...';
+    document.getElementById('wheelCurrentTarget').textContent = `Tổng ${wheelQueue.length} thành viên chờ xếp vào ${groups.length} nhóm`;
+    document.getElementById('wheelProgressText').textContent = `Đã xếp 0 / ${wheelQueue.length} thành viên`;
+    document.getElementById('spinNextBtn').disabled = false;
+
+    // Ẩn danh sách thành viên cho đến khi quay tới
+    renderGroupCards(groups, 0);
+  }
+
+  function spinNextMember() {
+    if (wheelIndex >= wheelQueue.length) return;
+    const item = wheelQueue[wheelIndex];
+    wheelIndex++;
+
+    document.getElementById('wheelCurrentName').textContent = item.name;
+    document.getElementById('wheelCurrentTarget').textContent = `Được xếp vào ${item.groupTitle}`;
+    document.getElementById('wheelProgressText').textContent = `Đã xếp ${wheelIndex} / ${wheelQueue.length} thành viên`;
+
+    if (wheelIndex >= wheelQueue.length) {
+      document.getElementById('spinNextBtn').disabled = true;
+      renderGroupCards(generatedGroups, null);
+    } else {
+      renderGroupCards(generatedGroups, wheelIndex);
+    }
+  }
+
+  function revealAllWheel() {
+    wheelIndex = wheelQueue.length;
+    document.getElementById('wheelProgressText').textContent = `Đã xếp ${wheelQueue.length} / ${wheelQueue.length} thành viên`;
+    document.getElementById('wheelCurrentTarget').textContent = 'Đã hé lộ toàn bộ danh sách nhóm';
+    document.getElementById('spinNextBtn').disabled = true;
+    renderGroupCards(generatedGroups, null);
+  }
+
+  // revealedCount === null nghĩa là hiển thị tất cả; nếu là số nguyên thì chỉ hiện những thành viên đã quay tới
+  function renderGroupCards(groups, revealedCount) {
+    const grid = document.getElementById('groupsGrid');
+    let globalCounter = 0;
+
+    grid.innerHTML = groups.map((grp, idx) => {
+      const pal = GROUP_PALETTES[idx % GROUP_PALETTES.length];
+      const membersHtml = grp.members.map((name, mIdx) => {
+        const isRevealed = (revealedCount === null) || (globalCounter < revealedCount);
+        globalCounter++;
+        return `
+          <div class="flex items-center gap-3.5 py-2.5 border-b last:border-b-0 border-slate-100">
+            <span class="w-6 h-6 rounded-full ${pal.numBg} text-xs font-mono font-bold flex items-center justify-center shrink-0">
+              ${mIdx + 1}
+            </span>
+            <span class="text-sm font-medium ${isRevealed ? 'text-ink' : 'text-slate-300 italic'}">
+              ${isRevealed ? escapeHtml(name) : 'Đang chờ vòng quay...'}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="rounded-2xl border-2 ${pal.border} bg-white overflow-hidden shadow-xs flex flex-col">
+          <div class="${pal.headerBg} text-white px-5 py-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3.5">
+              <div class="w-10 h-10 rounded-xl ${pal.badgeBg} font-bold text-base flex items-center justify-center shrink-0">
+                ${grp.code}
+              </div>
+              <div>
+                <div class="font-bold text-base leading-tight">${grp.title}</div>
+                <div class="text-xs text-white/90 mt-0.5">${grp.members.length} thành viên</div>
+              </div>
+            </div>
+
+            <button type="button" onclick="copySingleGroup(${idx}, this)" title="Sao chép ${grp.title}" class="w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer transition-colors shrink-0">
+              &#128203;
+            </button>
+          </div>
+
+          <div class="p-5 flex-1 bg-white">
+            ${membersHtml || '<div class="text-xs text-slate-400">Chưa có thành viên</div>'}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function copyTextToClipboard(text, btnEl, defaultHtml) {
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+      if (btnEl) {
+        btnEl.innerHTML = '<span>&#10003;</span><span>Đã sao chép</span>';
+        setTimeout(() => { btnEl.innerHTML = defaultHtml; }, 1600);
+      }
+    });
+  }
+
+  function copySingleGroup(groupIdx, btnEl) {
+    const grp = generatedGroups[groupIdx];
+    if (!grp) return;
+    const lines = [`${grp.title} (${grp.members.length} thành viên):`];
+    grp.members.forEach((m, i) => lines.push(`${i + 1}. ${m}`));
+    copyTextToClipboard(lines.join('\n'), btnEl, '&#128203;');
+  }
+
+  function copyAllGroups(btnEl) {
+    if (!generatedGroups.length) return;
+    const blocks = generatedGroups.map(grp => {
+      const lines = [`${grp.title} (${grp.members.length} thành viên):`];
+      grp.members.forEach((m, i) => lines.push(`${i + 1}. ${m}`));
+      return lines.join('\n');
+    });
+    copyTextToClipboard(blocks.join('\n\n'), btnEl, '<span>&#128203;</span><span>Sao chép tất cả các nhóm</span>');
+  }
+
+  function downloadFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function exportCsv() {
+    if (!generatedGroups.length) return;
+    const rows = ['Nhom,STT,Thanh_vien'];
+    generatedGroups.forEach(grp => {
+      grp.members.forEach((m, idx) => {
+        const safeName = `"${m.replace(/"/g, '""')}"`;
+        rows.push(`"${grp.title}",${idx + 1},${safeName}`);
+      });
+    });
+    downloadFile('nhom-ngau-nhien.csv', '\uFEFF' + rows.join('\n'), 'text/csv;charset=utf-8;');
+  }
+
+  function exportJson() {
+    if (!generatedGroups.length) return;
+    downloadFile('nhom-ngau-nhien.json', JSON.stringify(generatedGroups, null, 2), 'application/json;charset=utf-8;');
+  }
+</script>
+</body>
+</html>
